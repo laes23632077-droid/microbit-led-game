@@ -1,0 +1,908 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Micro:bit 接線遊戲 💡</title>
+<style>
+  :root {
+    --bg: #0f0e17;
+    --card: #1a1a2e;
+    --card2: #16213e;
+    --teal: #00c9b1;
+    --purple: #7c5cbf;
+    --yellow: #ffd166;
+    --correct: #06d6a0;
+    --wrong: #ef476f;
+    --text: #fffffe;
+    --sub: #a7a9be;
+    --pin-gnd: #ef476f;
+    --pin-p0: #06d6a0;
+    --pin-p1: #118ab2;
+    --pin-p2: #ffd166;
+    --pin-3v: #ff6b6b;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: 'Segoe UI', 'Microsoft JhengHei', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+  }
+
+  /* ===== HEADER ===== */
+  header {
+    width: 100%;
+    background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%);
+    border-bottom: 2px solid var(--teal);
+    padding: 14px 24px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+  .title-block h1 { font-size: 1.4rem; color: var(--teal); letter-spacing: 1px; }
+  .title-block p  { font-size: 0.78rem; color: var(--sub); margin-top: 2px; }
+  .score-block {
+    display: flex; gap: 18px; align-items: center;
+  }
+  .score-item {
+    text-align: center;
+  }
+  .score-item .val {
+    font-size: 1.5rem; font-weight: 700; color: var(--yellow);
+  }
+  .score-item .lbl {
+    font-size: 0.7rem; color: var(--sub);
+  }
+
+  /* ===== PROGRESS ===== */
+  .progress-wrap {
+    width: 100%; max-width: 780px;
+    padding: 14px 20px 6px;
+  }
+  .progress-bar {
+    width: 100%; height: 8px;
+    background: #2a2a3e;
+    border-radius: 10px;
+    overflow: hidden;
+  }
+  .progress-fill {
+    height: 100%;
+    background: linear-gradient(90deg, var(--teal), var(--purple));
+    border-radius: 10px;
+    transition: width 0.5s ease;
+  }
+  .progress-label {
+    font-size: 0.72rem;
+    color: var(--sub);
+    margin-top: 5px;
+    text-align: right;
+  }
+
+  /* ===== MAIN LAYOUT ===== */
+  .main {
+    width: 100%; max-width: 780px;
+    padding: 14px 16px 30px;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+
+  /* ===== MICROBIT VISUAL ===== */
+  .microbit-wrap {
+    display: flex;
+    justify-content: center;
+  }
+  .microbit {
+    position: relative;
+    width: 320px;
+    background: #2d2d44;
+    border-radius: 18px;
+    padding: 14px 18px 22px;
+    border: 2px solid #3a3a5c;
+    box-shadow: 0 4px 24px rgba(0,0,0,0.5);
+  }
+  .mb-top {
+    display: flex;
+    justify-content: center;
+    margin-bottom: 10px;
+    gap: 8px;
+    align-items: center;
+  }
+  .mb-usb {
+    width: 44px; height: 14px;
+    background: #888;
+    border-radius: 4px 4px 0 0;
+    border: 1px solid #aaa;
+  }
+  .mb-led-matrix {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    gap: 4px;
+    margin: 0 auto 10px;
+    width: fit-content;
+  }
+  .mb-led {
+    width: 18px; height: 18px;
+    border-radius: 50%;
+    background: #1a1a2e;
+    border: 1px solid #444;
+    transition: all 0.3s;
+  }
+  .mb-led.lit {
+    background: #ff4444;
+    box-shadow: 0 0 8px #ff4444, 0 0 16px #ff000088;
+  }
+  .mb-buttons {
+    display: flex;
+    justify-content: space-between;
+    padding: 0 4px;
+    margin-bottom: 8px;
+  }
+  .mb-btn {
+    width: 26px; height: 26px;
+    border-radius: 50%;
+    background: #444;
+    border: 2px solid #666;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 0.65rem; color: #ccc; font-weight: bold;
+  }
+  .mb-pins {
+    display: flex;
+    justify-content: space-around;
+    align-items: flex-end;
+    padding-top: 6px;
+    border-top: 2px solid #3a3a5c;
+  }
+  .pin {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+    cursor: default;
+    transition: transform 0.2s;
+  }
+  .pin-pad {
+    width: 36px; height: 36px;
+    border-radius: 8px;
+    border: 2px solid rgba(255,255,255,0.15);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 0.6rem; font-weight: bold;
+    transition: all 0.3s;
+    position: relative;
+  }
+  .pin[data-pin="GND"] .pin-pad { background: #3a1a1a; color: var(--pin-gnd); border-color: var(--pin-gnd); }
+  .pin[data-pin="P0"]  .pin-pad { background: #0a2a22; color: var(--pin-p0);  border-color: var(--pin-p0); }
+  .pin[data-pin="P1"]  .pin-pad { background: #0a1a2a; color: var(--pin-p1);  border-color: var(--pin-p1); }
+  .pin[data-pin="P2"]  .pin-pad { background: #2a2a0a; color: var(--pin-p2);  border-color: var(--pin-p2); }
+  .pin[data-pin="3V"]  .pin-pad { background: #2a1010; color: var(--pin-3v);  border-color: var(--pin-3v); }
+  .pin-label {
+    font-size: 0.58rem;
+    color: var(--sub);
+  }
+  .pin.highlighted .pin-pad {
+    transform: scale(1.15);
+    box-shadow: 0 0 14px currentColor;
+  }
+  .pin[data-pin="GND"].highlighted .pin-pad { box-shadow: 0 0 14px var(--pin-gnd); }
+  .pin[data-pin="P0"].highlighted  .pin-pad { box-shadow: 0 0 14px var(--pin-p0); }
+  .pin[data-pin="P1"].highlighted  .pin-pad { box-shadow: 0 0 14px var(--pin-p1); }
+  .pin[data-pin="P2"].highlighted  .pin-pad { box-shadow: 0 0 14px var(--pin-p2); }
+  .pin[data-pin="3V"].highlighted  .pin-pad { box-shadow: 0 0 14px var(--pin-3v); }
+
+  /* ===== CIRCUIT DIAGRAM ===== */
+  .circuit-area {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: 14px;
+    padding: 14px;
+    background: #111122;
+    border-radius: 12px;
+    border: 1px solid #2a2a4e;
+    flex-wrap: wrap;
+  }
+  .circuit-desc {
+    font-size: 0.8rem;
+    color: var(--sub);
+    text-align: center;
+  }
+  .led-visual {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+  }
+  .led-bulb {
+    width: 48px; height: 58px;
+    background: #222;
+    border-radius: 50% 50% 20% 20%;
+    border: 2px solid #444;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 1.4rem;
+    transition: all 0.4s;
+    position: relative;
+    overflow: hidden;
+  }
+  .led-bulb.glow {
+    background: radial-gradient(circle, #ffffa0 0%, #ffdd00 40%, #ff8800 100%);
+    border-color: #ffcc00;
+    box-shadow: 0 0 20px #ffdd00, 0 0 40px #ff880088, 0 0 60px #ff440044;
+    animation: pulseLed 1s ease-in-out infinite alternate;
+  }
+  @keyframes pulseLed {
+    from { box-shadow: 0 0 20px #ffdd00, 0 0 40px #ff880088; }
+    to   { box-shadow: 0 0 30px #ffff00, 0 0 60px #ff8800cc, 0 0 80px #ff440066; }
+  }
+  .led-legs {
+    display: flex;
+    gap: 16px;
+  }
+  .leg {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    font-size: 0.62rem;
+    color: var(--sub);
+    gap: 2px;
+  }
+  .leg-line {
+    width: 3px; height: 22px;
+    background: #888;
+    border-radius: 2px;
+  }
+  .leg.long .leg-line { height: 30px; background: var(--correct); }
+  .leg.short .leg-line { height: 18px; background: #888; }
+  .wire-line {
+    width: 60px; height: 3px;
+    border-radius: 2px;
+  }
+  .wire-connected { background: var(--teal); box-shadow: 0 0 6px var(--teal); }
+  .wire-empty {
+    background: repeating-linear-gradient(
+      90deg, #444 0, #444 6px, transparent 6px, transparent 12px
+    );
+  }
+
+  /* ===== QUESTION CARD ===== */
+  .question-card {
+    background: var(--card);
+    border-radius: 14px;
+    padding: 20px;
+    border: 1px solid #2a2a4e;
+  }
+  .q-number {
+    font-size: 0.72rem;
+    color: var(--teal);
+    font-weight: 600;
+    margin-bottom: 8px;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+  }
+  .q-text {
+    font-size: 1.05rem;
+    font-weight: 600;
+    line-height: 1.55;
+    margin-bottom: 6px;
+  }
+  .q-hint {
+    font-size: 0.8rem;
+    color: var(--sub);
+    margin-bottom: 16px;
+  }
+  .options-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+  }
+  .opt-btn {
+    padding: 14px 10px;
+    border-radius: 10px;
+    border: 2px solid #2a2a4e;
+    background: #1a1a2e;
+    color: var(--text);
+    font-size: 0.9rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.2s;
+    text-align: center;
+    line-height: 1.4;
+  }
+  .opt-btn:hover:not(:disabled) {
+    border-color: var(--teal);
+    background: #1a2a3e;
+    transform: translateY(-2px);
+  }
+  .opt-btn.correct {
+    background: #0a2a1a;
+    border-color: var(--correct);
+    color: var(--correct);
+    box-shadow: 0 0 12px rgba(6,214,160,0.3);
+  }
+  .opt-btn.wrong {
+    background: #2a0a1a;
+    border-color: var(--wrong);
+    color: var(--wrong);
+  }
+  .opt-btn:disabled { cursor: default; }
+
+  /* pin color badges in options */
+  .badge {
+    display: inline-block;
+    padding: 2px 8px;
+    border-radius: 20px;
+    font-size: 0.72rem;
+    font-weight: 700;
+    margin-right: 4px;
+  }
+
+  /* ===== FEEDBACK ===== */
+  .feedback {
+    border-radius: 12px;
+    padding: 14px 16px;
+    font-size: 0.88rem;
+    line-height: 1.6;
+    display: none;
+    animation: fadeIn 0.3s ease;
+  }
+  .feedback.show { display: block; }
+  .feedback.correct-fb {
+    background: #0a2a1a;
+    border: 1px solid var(--correct);
+    color: #a0f0d0;
+  }
+  .feedback.wrong-fb {
+    background: #2a0a1a;
+    border: 1px solid var(--wrong);
+    color: #f0a0b0;
+  }
+  .feedback-icon { font-size: 1.2rem; margin-right: 6px; }
+  @keyframes fadeIn { from { opacity:0; transform: translateY(6px); } to { opacity:1; transform: none; } }
+
+  /* ===== NEXT BUTTON ===== */
+  .next-btn {
+    width: 100%;
+    padding: 14px;
+    border-radius: 10px;
+    border: none;
+    background: linear-gradient(135deg, var(--teal), var(--purple));
+    color: white;
+    font-size: 1rem;
+    font-weight: 700;
+    cursor: pointer;
+    transition: all 0.2s;
+    display: none;
+  }
+  .next-btn.show { display: block; }
+  .next-btn:hover { transform: translateY(-2px); box-shadow: 0 6px 20px rgba(0,201,177,0.4); }
+
+  /* ===== RESULT SCREEN ===== */
+  #result-screen {
+    display: none;
+    flex-direction: column;
+    align-items: center;
+    gap: 20px;
+    padding: 30px 20px;
+    text-align: center;
+    animation: fadeIn 0.5s ease;
+  }
+  #result-screen.show { display: flex; }
+  .result-icon { font-size: 4rem; }
+  .result-title { font-size: 1.8rem; font-weight: 800; color: var(--yellow); }
+  .result-score { font-size: 1.1rem; color: var(--sub); }
+  .stars { font-size: 2rem; letter-spacing: 4px; }
+  .result-msg { font-size: 0.95rem; color: var(--sub); line-height: 1.7; max-width: 400px; }
+  .restart-btn {
+    padding: 14px 40px;
+    border-radius: 10px;
+    border: none;
+    background: linear-gradient(135deg, var(--teal), var(--purple));
+    color: white;
+    font-size: 1rem;
+    font-weight: 700;
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+  .restart-btn:hover { transform: translateY(-3px); box-shadow: 0 8px 24px rgba(0,201,177,0.4); }
+
+  /* ===== PARTICLES ===== */
+  .particle {
+    position: fixed;
+    pointer-events: none;
+    border-radius: 50%;
+    animation: flyParticle 0.9s ease-out forwards;
+    z-index: 999;
+  }
+  @keyframes flyParticle {
+    0%   { opacity: 1; transform: translate(0,0) scale(1); }
+    100% { opacity: 0; transform: translate(var(--tx), var(--ty)) scale(0); }
+  }
+
+  /* ===== RESPONSIVE ===== */
+  @media (max-width: 500px) {
+    .microbit { width: 280px; }
+    .pin-pad { width: 30px; height: 30px; }
+    .options-grid { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+
+<!-- HEADER -->
+<header>
+  <div class="title-block">
+    <h1>⚡ Micro:bit 接線遊戲</h1>
+    <p>學習 PIN 腳接線，點亮 LED！</p>
+  </div>
+  <div class="score-block">
+    <div class="score-item">
+      <div class="val" id="score-val">0</div>
+      <div class="lbl">得分</div>
+    </div>
+    <div class="score-item">
+      <div class="val" id="streak-val">0</div>
+      <div class="lbl">連答</div>
+    </div>
+  </div>
+</header>
+
+<!-- PROGRESS -->
+<div class="progress-wrap">
+  <div class="progress-bar">
+    <div class="progress-fill" id="progress-fill" style="width:0%"></div>
+  </div>
+  <div class="progress-label" id="progress-label">第 1 / 8 題</div>
+</div>
+
+<!-- MAIN GAME -->
+<div class="main" id="game-screen">
+
+  <!-- Micro:bit Visual -->
+  <div class="microbit-wrap">
+    <div class="microbit">
+      <div class="mb-top"><div class="mb-usb"></div></div>
+      <div class="mb-led-matrix" id="mb-matrix"></div>
+      <div class="mb-buttons">
+        <div class="mb-btn">A</div>
+        <div class="mb-btn">B</div>
+      </div>
+      <div class="mb-pins" id="mb-pins">
+        <div class="pin" data-pin="GND">
+          <div class="pin-pad">GND</div>
+          <div class="pin-label">接地</div>
+        </div>
+        <div class="pin" data-pin="P2">
+          <div class="pin-pad">P2</div>
+          <div class="pin-label">腳位 2</div>
+        </div>
+        <div class="pin" data-pin="P1">
+          <div class="pin-pad">P1</div>
+          <div class="pin-label">腳位 1</div>
+        </div>
+        <div class="pin" data-pin="P0">
+          <div class="pin-pad">P0</div>
+          <div class="pin-label">腳位 0</div>
+        </div>
+        <div class="pin" data-pin="3V">
+          <div class="pin-pad">3V</div>
+          <div class="pin-label">電源</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Circuit Diagram -->
+  <div class="circuit-area" id="circuit-area">
+    <div class="led-visual">
+      <div class="led-bulb" id="led-bulb">💡</div>
+      <div class="led-legs">
+        <div class="leg long">
+          <div class="leg-line"></div>
+          <span>＋正極</span>
+        </div>
+        <div class="leg short">
+          <div class="leg-line"></div>
+          <span>－負極</span>
+        </div>
+      </div>
+    </div>
+    <div class="circuit-desc" id="circuit-desc">選擇正確的腳位，完成電路！</div>
+  </div>
+
+  <!-- Question Card -->
+  <div class="question-card">
+    <div class="q-number" id="q-number">第 1 題</div>
+    <div class="q-text" id="q-text">載入中...</div>
+    <div class="q-hint" id="q-hint"></div>
+    <div class="options-grid" id="options-grid"></div>
+  </div>
+
+  <!-- Feedback -->
+  <div class="feedback" id="feedback"></div>
+
+  <!-- Next Button -->
+  <button class="next-btn" id="next-btn" onclick="nextQuestion()">下一題 →</button>
+</div>
+
+<!-- RESULT SCREEN -->
+<div class="main" id="result-screen">
+  <div class="result-icon" id="result-icon">🏆</div>
+  <div class="result-title" id="result-title">遊戲結束！</div>
+  <div class="stars" id="result-stars">⭐⭐⭐</div>
+  <div class="result-score" id="result-score"></div>
+  <div class="result-msg" id="result-msg"></div>
+  <button class="restart-btn" onclick="restartGame()">🔄 再玩一次</button>
+</div>
+
+<script>
+// ============================================================
+// 題目資料庫
+// ============================================================
+const QUESTIONS = [
+  {
+    q: "LED 的負極（短腳）要接到哪個腳位，電路才會完整？",
+    hint: "💡 提示：電流需要一個回到地面的路徑",
+    circuit: "正極已接 3V，負極接 ?",
+    highlight: ["3V"],
+    ledIfCorrect: true,
+    options: [
+      { label: "GND（接地）", value: "GND", correct: true },
+      { label: "3V（電源）",  value: "3V",  correct: false },
+      { label: "P0（腳位0）", value: "P0",  correct: false },
+      { label: "P1（腳位1）", value: "P1",  correct: false },
+    ],
+    explain: "✅ 正確！GND 是接地腳位，負極必須接 GND 電路才能形成迴路，LED 才會亮起來。電流從 3V 出發 → 流過 LED → 回到 GND，這樣電路就完整了！"
+  },
+  {
+    q: "想讓 LED 一直保持亮著（不用程式控制），正極應該接哪個腳位？",
+    hint: "💡 提示：這個腳位會持續輸出 3.3V 電壓",
+    circuit: "正極接 ?，負極接 GND",
+    highlight: ["GND"],
+    ledIfCorrect: true,
+    options: [
+      { label: "P0（腳位0）", value: "P0",  correct: false },
+      { label: "3V（電源）",  value: "3V",  correct: true },
+      { label: "P1（腳位1）", value: "P1",  correct: false },
+      { label: "P2（腳位2）", value: "P2",  correct: false },
+    ],
+    explain: "✅ 正確！3V 腳位一直都有 3.3V 的電壓，不需要程式就能讓 LED 保持亮著。如果你想要「按按鈕才亮」就要改用 P0~P2。"
+  },
+  {
+    q: "老師想用 Python 程式控制 LED 的亮與滅，正極應該接哪種腳位？",
+    hint: "💡 提示：可以用 pin0.write_digital(1) 控制的腳位",
+    circuit: "正極接 ?（可程式控制），負極接 GND",
+    highlight: ["GND"],
+    ledIfCorrect: false,
+    options: [
+      { label: "3V（電源）",         value: "3V",  correct: false },
+      { label: "GND（接地）",        value: "GND", correct: false },
+      { label: "P0 / P1 / P2",      value: "P0",  correct: true  },
+      { label: "USB（傳輸埠）",      value: "USB", correct: false },
+    ],
+    explain: "✅ 正確！P0、P1、P2 是 GPIO 數位腳位，可以用程式控制輸出高電位（1）或低電位（0），讓 LED 亮起或熄滅。3V 則是固定電壓，無法用程式控制。"
+  },
+  {
+    q: "如果把 LED 的正負極接反（長腳接 GND，短腳接 3V），會發生什麼事？",
+    hint: "💡 提示：LED 是有方向性的元件",
+    circuit: "長腳 → GND　短腳 → 3V（接反了！）",
+    highlight: [],
+    ledIfCorrect: false,
+    options: [
+      { label: "LED 正常亮起",          value: "a", correct: false },
+      { label: "LED 不亮，但不會壞",    value: "b", correct: true },
+      { label: "LED 立刻燒掉",          value: "c", correct: false },
+      { label: "Micro:bit 當機",        value: "d", correct: false },
+    ],
+    explain: "✅ 正確！LED 接反只會讓它不亮，不會立刻損壞（但長期逆向電壓可能有影響）。只要把正負極換回來就好了，不用擔心！"
+  },
+  {
+    q: "下圖電路：P0 接 LED 正極、GND 接 LED 負極。在 Micro:bit 上執行哪個程式，LED 才會亮？",
+    hint: "💡 提示：write_digital(?) 的括號裡要填什麼數字？",
+    circuit: "正極 → P0，負極 → GND",
+    highlight: ["P0", "GND"],
+    ledIfCorrect: true,
+    options: [
+      { label: "pin0.write_digital(0)", value: "a", correct: false },
+      { label: "pin0.write_digital(1)", value: "b", correct: true },
+      { label: "pin0.write_digital(2)", value: "c", correct: false },
+      { label: "pin0.read_digital()",   value: "d", correct: false },
+    ],
+    explain: "✅ 正確！write_digital(1) 讓腳位輸出高電位（3.3V），電流流過 LED，燈就亮了。write_digital(0) 則是輸出 0V，LED 會熄滅。"
+  },
+  {
+    q: "小明想同時獨立控制 3 顆 LED，分別點亮或熄滅，需要用到哪些腳位？",
+    hint: "💡 提示：每顆 LED 的正極都要接一個可以獨立控制的腳位",
+    circuit: "LED1, LED2, LED3 各自獨立控制",
+    highlight: [],
+    ledIfCorrect: false,
+    options: [
+      { label: "3V × 3 個",            value: "a", correct: false },
+      { label: "P0 + P1 + P2",         value: "b", correct: true },
+      { label: "只需要 1 個 P0",        value: "c", correct: false },
+      { label: "GND × 3 個",            value: "d", correct: false },
+    ],
+    explain: "✅ 正確！P0、P1、P2 可以分別用程式獨立控制，所以 3 顆 LED 各自接一個 P 腳位，就能獨立控制每一顆的亮滅。負極都接到同一個 GND 就可以了。"
+  },
+  {
+    q: "哪個選項的接法，可以讓 LED 在「按下 A 鍵時亮起，放開時熄滅」？",
+    hint: "💡 提示：P0 腳位可以用 button_a.is_pressed() 搭配使用",
+    circuit: "正極接 P0，負極接 GND\n按 A 鍵 → P0 輸出 1 → LED 亮",
+    highlight: ["P0", "GND"],
+    ledIfCorrect: true,
+    options: [
+      { label: "正極接 3V，負極接 GND",  value: "a", correct: false },
+      { label: "正極接 P0，負極接 GND",  value: "b", correct: true },
+      { label: "正極接 GND，負極接 P0",  value: "c", correct: false },
+      { label: "正極接 P0，負極接 3V",   value: "d", correct: false },
+    ],
+    explain: "✅ 正確！正極接 P0、負極接 GND，然後用程式偵測按鍵：\nif button_a.is_pressed():\n    pin0.write_digital(1)\nelse:\n    pin0.write_digital(0)\n這樣就能按鍵控制 LED 了！"
+  },
+  {
+    q: "【綜合挑戰】以下哪一個接法是「完全正確」的 LED 電路？",
+    hint: "💡 提示：需要正確的正極腳位、負極腳位，方向也要正確",
+    circuit: "選出能讓 LED 發光的完整正確接法",
+    highlight: [],
+    ledIfCorrect: true,
+    options: [
+      { label: "正極→P0　負極→3V",  value: "a", correct: false },
+      { label: "正極→GND　負極→P1", value: "b", correct: false },
+      { label: "正極→P1　負極→GND", value: "c", correct: true },
+      { label: "正極→3V　負極→P2",  value: "d", correct: false },
+    ],
+    explain: "🏆 完美！正極接到有電壓的腳位（P1），負極接到 GND，方向正確，電路完整，LED 就能亮！這就是 Micro:bit 接 LED 的基本原則。"
+  }
+];
+
+// ============================================================
+// 遊戲狀態
+// ============================================================
+let currentQ = 0;
+let score = 0;
+let streak = 0;
+let answered = false;
+
+// ============================================================
+// 初始化
+// ============================================================
+function init() {
+  // 建立 LED 矩陣
+  const matrix = document.getElementById('mb-matrix');
+  matrix.innerHTML = '';
+  for (let i = 0; i < 25; i++) {
+    const dot = document.createElement('div');
+    dot.className = 'mb-led';
+    dot.id = `mbled-${i}`;
+    matrix.appendChild(dot);
+  }
+  loadQuestion();
+}
+
+// ============================================================
+// 載入題目
+// ============================================================
+function loadQuestion() {
+  answered = false;
+  const q = QUESTIONS[currentQ];
+
+  // 進度
+  document.getElementById('progress-fill').style.width = `${(currentQ / QUESTIONS.length) * 100}%`;
+  document.getElementById('progress-label').textContent = `第 ${currentQ + 1} / ${QUESTIONS.length} 題`;
+  document.getElementById('q-number').textContent = `第 ${currentQ + 1} 題`;
+  document.getElementById('q-text').textContent = q.q;
+  document.getElementById('q-hint').textContent = q.hint;
+  document.getElementById('circuit-desc').textContent = q.circuit;
+
+  // 重置 LED
+  setLedGlow(false);
+  setMatrixLeds(false);
+
+  // 高亮腳位
+  document.querySelectorAll('.pin').forEach(p => p.classList.remove('highlighted'));
+  q.highlight.forEach(pin => {
+    const el = document.querySelector(`.pin[data-pin="${pin}"]`);
+    if (el) el.classList.add('highlighted');
+  });
+
+  // 選項
+  const grid = document.getElementById('options-grid');
+  grid.innerHTML = '';
+  q.options.forEach((opt, i) => {
+    const btn = document.createElement('button');
+    btn.className = 'opt-btn';
+    btn.innerHTML = opt.label;
+    btn.onclick = () => selectAnswer(i);
+    grid.appendChild(btn);
+  });
+
+  // 重置 feedback
+  const fb = document.getElementById('feedback');
+  fb.className = 'feedback';
+  fb.innerHTML = '';
+  document.getElementById('next-btn').className = 'next-btn';
+}
+
+// ============================================================
+// 選答案
+// ============================================================
+function selectAnswer(idx) {
+  if (answered) return;
+  answered = true;
+
+  const q = QUESTIONS[currentQ];
+  const isCorrect = q.options[idx].correct;
+  const buttons = document.querySelectorAll('.opt-btn');
+
+  // 標記所有選項
+  buttons.forEach((btn, i) => {
+    btn.disabled = true;
+    if (q.options[i].correct) btn.classList.add('correct');
+    else if (i === idx && !isCorrect) btn.classList.add('wrong');
+  });
+
+  // Feedback
+  const fb = document.getElementById('feedback');
+  if (isCorrect) {
+    score += 10 + streak * 2;
+    streak++;
+    fb.className = 'feedback correct-fb show';
+    fb.innerHTML = `<span class="feedback-icon">✅</span>${q.explain}`;
+    if (q.ledIfCorrect) {
+      setLedGlow(true);
+      setMatrixLeds(true);
+    }
+    // 高亮正確腳位
+    highlightCorrectPins(q);
+    spawnParticles();
+  } else {
+    streak = 0;
+    fb.className = 'feedback wrong-fb show';
+    fb.innerHTML = `<span class="feedback-icon">❌</span>答錯了！${q.explain}`;
+  }
+
+  document.getElementById('score-val').textContent = score;
+  document.getElementById('streak-val').textContent = streak;
+  document.getElementById('next-btn').className = 'next-btn show';
+}
+
+// ============================================================
+// 高亮正確腳位
+// ============================================================
+function highlightCorrectPins(q) {
+  document.querySelectorAll('.pin').forEach(p => p.classList.remove('highlighted'));
+  // 高亮題目中標記的腳位 + 答案腳位
+  const correctOpt = q.options.find(o => o.correct);
+  if (correctOpt && ['GND','P0','P1','P2','3V'].includes(correctOpt.value)) {
+    const el = document.querySelector(`.pin[data-pin="${correctOpt.value}"]`);
+    if (el) el.classList.add('highlighted');
+  }
+  q.highlight.forEach(pin => {
+    const el = document.querySelector(`.pin[data-pin="${pin}"]`);
+    if (el) el.classList.add('highlighted');
+  });
+}
+
+// ============================================================
+// LED 效果
+// ============================================================
+function setLedGlow(on) {
+  const bulb = document.getElementById('led-bulb');
+  if (on) {
+    bulb.classList.add('glow');
+    bulb.textContent = '';
+  } else {
+    bulb.classList.remove('glow');
+    bulb.textContent = '💡';
+  }
+}
+
+function setMatrixLeds(on) {
+  const pattern = on
+    ? [2, 6, 7, 8, 12, 16, 17, 18, 22]  // smiley face
+    : [];
+  for (let i = 0; i < 25; i++) {
+    const dot = document.getElementById(`mbled-${i}`);
+    if (dot) dot.className = 'mb-led' + (pattern.includes(i) ? ' lit' : '');
+  }
+}
+
+// ============================================================
+// 粒子特效
+// ============================================================
+function spawnParticles() {
+  const colors = ['#06d6a0', '#ffd166', '#00c9b1', '#7c5cbf', '#ff6b6b'];
+  for (let i = 0; i < 18; i++) {
+    const p = document.createElement('div');
+    p.className = 'particle';
+    const size = Math.random() * 10 + 6;
+    const tx = (Math.random() - 0.5) * 300;
+    const ty = (Math.random() - 0.5) * 300;
+    p.style.cssText = `
+      width:${size}px; height:${size}px;
+      background:${colors[Math.floor(Math.random()*colors.length)]};
+      left:${50 + (Math.random()-0.5)*20}vw;
+      top:${50 + (Math.random()-0.5)*20}vh;
+      --tx:${tx}px; --ty:${ty}px;
+      animation-delay:${Math.random()*0.2}s;
+    `;
+    document.body.appendChild(p);
+    setTimeout(() => p.remove(), 1100);
+  }
+}
+
+// ============================================================
+// 下一題
+// ============================================================
+function nextQuestion() {
+  currentQ++;
+  if (currentQ >= QUESTIONS.length) {
+    showResult();
+  } else {
+    loadQuestion();
+  }
+}
+
+// ============================================================
+// 結果畫面
+// ============================================================
+function showResult() {
+  document.getElementById('game-screen').style.display = 'none';
+  document.getElementById('progress-fill').style.width = '100%';
+  document.getElementById('progress-label').textContent = `完成所有 ${QUESTIONS.length} 題！`;
+
+  const rs = document.getElementById('result-screen');
+  rs.classList.add('show');
+
+  const maxScore = QUESTIONS.length * 10 + 28; // rough max with streaks
+  const pct = score / (QUESTIONS.length * 12);
+  let stars, icon, title, msg;
+
+  if (pct >= 0.85) {
+    stars = '⭐⭐⭐'; icon = '🏆'; title = '接線高手！';
+    msg = '太厲害了！你完全掌握了 Micro:bit 的腳位接線原理。以後幫同學接線的任務就交給你了！';
+  } else if (pct >= 0.5) {
+    stars = '⭐⭐'; icon = '💪'; title = '表現不錯！';
+    msg = '你已經了解基本的接線概念！再多練習幾次，很快就能成為接線專家。';
+  } else {
+    stars = '⭐'; icon = '📖'; title = '繼續加油！';
+    msg = '接線有點複雜，沒關係！記住關鍵原則：正極接有電壓的腳位（3V 或 P0~P2），負極一定接 GND，再試一次！';
+  }
+
+  document.getElementById('result-icon').textContent = icon;
+  document.getElementById('result-title').textContent = title;
+  document.getElementById('result-stars').textContent = stars;
+  document.getElementById('result-score').textContent = `得分：${score} 分 ／ 共 ${QUESTIONS.length} 題`;
+  document.getElementById('result-msg').textContent = msg;
+
+  setMatrixLeds(true);
+  spawnParticles();
+  setTimeout(spawnParticles, 400);
+}
+
+// ============================================================
+// 重新開始
+// ============================================================
+function restartGame() {
+  currentQ = 0;
+  score = 0;
+  streak = 0;
+  document.getElementById('score-val').textContent = 0;
+  document.getElementById('streak-val').textContent = 0;
+  document.getElementById('result-screen').classList.remove('show');
+  document.getElementById('game-screen').style.display = '';
+  setMatrixLeds(false);
+  loadQuestion();
+}
+
+// ============================================================
+// 啟動
+// ============================================================
+init();
+</script>
+</body>
+</html>
